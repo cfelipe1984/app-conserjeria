@@ -1,0 +1,13 @@
+.DS_Store
+node_modules/
+*.log
+
+# DATOS REALES: nunca subir al repositorio (el repo puede ser público)
+data/real/
+data/*.real.*
+data/*.local.*
+*.xlsx
+*.xls
+*.local.csv
+.env
+.env.*
