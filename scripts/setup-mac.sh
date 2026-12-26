@@ -48,13 +48,19 @@ fi
 
 # ---------------------------------------------------------------- 2. gh
 paso "2/3  GitHub CLI (gh)"
-if command -v gh >/dev/null 2>&1 && gh --version >/dev/null 2>&1; then
+MAC_MAJOR="$(sw_vers -productVersion | cut -d. -f1)"
+if [ "${MAC_MAJOR}" -lt 11 ]; then
+  # gh actual necesita macOS 11 o más nuevo; en uno anterior aborta apenas arranca.
+  rm -rf "$HOME/.local/gh" "$BIN/gh"     # limpia una descarga anterior que no funcionaba
+  aviso "Tu macOS ($(sw_vers -productVersion)) es anterior a macOS 11: 'gh' no funciona aquí."
+  ok "no hay problema: publicar.sh usará un método alternativo con un token de GitHub."
+elif command -v gh >/dev/null 2>&1 && gh --version >/dev/null 2>&1; then
   ok "ya instalado ($(gh --version | head -1))"
 else
   echo "    Buscando la última versión para Mac ${GH_ARQ}…"
   API="https://api.github.com/repos/cli/cli/releases/latest"
   URL="$(curl -fsSL "$API" | grep -o "https://[^\"]*gh_[0-9.]*_macOS_${GH_ARQ}\.zip" | head -1 || true)"
-  [ -n "$URL" ] || { echo "No pude encontrar la descarga de gh. Usa el camino manual de docs/GUIA-DESDE-CERO.md (sección 'Sin gh')."; exit 1; }
+  [ -n "$URL" ] || { aviso "No pude encontrar la descarga de gh. No es grave: publicar.sh usará un token."; exit 0; }
   TMP="$(mktemp -d)"
   echo "    Descargando $(basename "$URL")…"
   curl -fsSL "$URL" -o "$TMP/gh.zip"
@@ -64,8 +70,9 @@ else
   ln -sf "$HOME/.local/gh/bin/gh" "$BIN/gh"
   rm -rf "$TMP"
   if gh --version >/dev/null 2>&1; then ok "instalado: $(gh --version | head -1)"; else
-    echo "    gh se descargó pero no se puede ejecutar en este macOS."
-    echo "    Usa el camino manual de docs/GUIA-DESDE-CERO.md (sección 'Sin gh')."; exit 1; fi
+    rm -rf "$HOME/.local/gh" "$BIN/gh"
+    aviso "gh se descargó pero no se puede ejecutar en este macOS."
+    ok "no hay problema: publicar.sh usará un método alternativo con un token de GitHub."; fi
 fi
 # Para que 'gh' funcione en cualquier Terminal nueva:
 if ! grep -qs '.local/bin' "$HOME/.zprofile"; then

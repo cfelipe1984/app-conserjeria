@@ -46,9 +46,15 @@ Comprueba (en una Terminal nueva):
 git --version && gh --version
 ```
 
-### Sin gh (camino manual)
+**Macs con macOS 10.15 o anterior (Catalina y más antiguos).** `gh` no funciona ahí. No hace falta hacer nada distinto: `setup-mac.sh` lo detecta y `publicar.sh` usa en su lugar un **token**.
 
-Si `setup-mac.sh` no puede instalar `gh` (por ejemplo, un macOS muy antiguo), se hace a mano. Es el mismo resultado, con más pasos:
+Un token es una contraseña temporal que tú creas en GitHub y que solo sirve para publicar esta app. El script te explica cómo crearlo (https://github.com/settings/tokens/new, vencimiento 7 días, solo la casilla `repo`) y te pide pegarlo. Con él, el script hace lo mismo que `gh`: crea el repositorio, sube el código y activa Pages usando la API de GitHub. El token no se guarda en ningún archivo ni en la configuración de git. Al terminar, bórralo en https://github.com/settings/tokens.
+
+En cada publicación posterior el script te vuelve a pedir un token. Si prefieres no crear uno cada vez, ponle 30 días de vencimiento y guárdalo en tu gestor de contraseñas.
+
+### Sin gh y sin el script (camino 100 % manual)
+
+Si prefieres hacerlo a mano, el resultado es el mismo con más pasos:
 
 1. En el navegador, entra a https://github.com/new con tu cuenta `cfelipe1984`. Nombre: `app-conserjeria`. Marca **Public**. **No** marques README, .gitignore ni licencia. Pulsa _Create repository_.
 2. En la Terminal, dentro de la carpeta del proyecto:
@@ -131,12 +137,12 @@ La etapa 2 guarda todo en Google Sheets y Drive, para que varios teléfonos comp
 
 ## Si algo falla
 
-| Síntoma                                           | Causa probable                                     | Qué hacer                                                                                       |
-| ------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| El celular no abre la dirección                   | Distinta WiFi, o el Mac está bloqueando conexiones | Confirma la misma red. Si el firewall del Mac está activo, permite a Python recibir conexiones. |
-| `Homebrew ... only supported on Apple Silicon` | Tu Mac tiene procesador Intel | No uses Homebrew. `setup-mac.sh` ya no lo necesita. |
-| `gh: command not found` justo después de instalarlo | La Terminal aún no conoce la nueva ruta | Cierra y abre la Terminal. `publicar.sh` igualmente lo busca. |
-| Al sacar la foto se borra lo elegido | El teléfono recargó la página para liberar memoria | Ya está resuelto: la app guarda un borrador. Ver `ARQUITECTURA.md`. |
-| La app publicada muestra cosas viejas             | El service worker guardó la versión anterior       | Sube `VERSION` en `sw.js`. En el celular, cierra la app por completo y ábrela dos veces.        |
-| `publicar.sh` dice "la sesión es de otro usuario" | `gh` tiene otra cuenta iniciada                    | `gh auth logout` y repite.                                                                      |
-| La cámara no abre                                 | Permisos del navegador                             | Ajustes del teléfono → navegador → Cámara → Permitir.                                           |
+| Síntoma                                             | Causa probable                                     | Qué hacer                                                                                       |
+| --------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| El celular no abre la dirección                     | Distinta WiFi, o el Mac está bloqueando conexiones | Confirma la misma red. Si el firewall del Mac está activo, permite a Python recibir conexiones. |
+| `Homebrew ... only supported on Apple Silicon`      | Tu Mac tiene procesador Intel                      | No uses Homebrew. `setup-mac.sh` ya no lo necesita.                                             |
+| `gh: command not found` justo después de instalarlo | La Terminal aún no conoce la nueva ruta            | Cierra y abre la Terminal. `publicar.sh` igualmente lo busca.                                   |
+| Al sacar la foto se borra lo elegido                | El teléfono recargó la página para liberar memoria | Ya está resuelto: la app guarda un borrador. Ver `ARQUITECTURA.md`.                             |
+| La app publicada muestra cosas viejas               | El service worker guardó la versión anterior       | Sube `VERSION` en `sw.js`. En el celular, cierra la app por completo y ábrela dos veces.        |
+| `publicar.sh` dice "la sesión es de otro usuario"   | `gh` tiene otra cuenta iniciada                    | `gh auth logout` y repite.                                                                      |
+| La cámara no abre                                   | Permisos del navegador                             | Ajustes del teléfono → navegador → Cámara → Permitir.                                           |
