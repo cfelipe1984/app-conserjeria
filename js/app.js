@@ -28,15 +28,33 @@ const form = nuevoForm();
 function nuevoForm() {
   return { empresa: null, detalleEmpresa: '', cantidad: 1, foto: null, contacto: null };
 }
-const limpiarForm = () => Object.assign(form, nuevoForm());
+const limpiarForm = () => { Object.assign(form, nuevoForm()); localStorage.removeItem('borrador'); };
+
+/* El navegador del teléfono puede recargar la página mientras está abierta la cámara (poca memoria).
+   Por eso lo que el conserje va eligiendo se guarda aquí y se recupera al volver. */
+function guardarBorrador() {
+  const dato = { ...form, ts: Date.now() };
+  try { localStorage.setItem('borrador', JSON.stringify(dato)); }
+  catch { // si la foto no cabe, se guarda el resto
+    try { localStorage.setItem('borrador', JSON.stringify({ ...dato, foto: null })); } catch { /* sin espacio */ }
+  }
+}
+function recuperarBorrador() {
+  try {
+    const d = JSON.parse(localStorage.getItem('borrador'));
+    if (!d || Date.now() - d.ts > CONFIG.horasMaxSesion * 3600e3) return false;
+    Object.assign(form, nuevoForm(), { empresa: d.empresa, detalleEmpresa: d.detalleEmpresa || '', cantidad: d.cantidad || 1, foto: d.foto || null, contacto: d.contacto || null });
+    return !!(d.empresa || d.foto || d.contacto);
+  } catch { return false; }
+}
 
 /* ============ Utilidades de interfaz ============ */
 let toastTimer;
-function aviso(texto) {
+function aviso(texto, ms = 3200) {
   const t = $('toast');
   t.textContent = texto; t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
+  toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 
 const logo = (e) => `<span class="logo-letra" style="background:${e.color}" aria-hidden="true">${esc(e.letra)}</span>`;
@@ -163,12 +181,14 @@ async function cerrarTurno(auto = false) {
   localStorage.removeItem('sesion');
 }
 
-function entrarApp() {
+function entrarApp(restaurar = false) {
   $('app').hidden = false;
   $('usuario-nombre').textContent = sesion.conserje;
-  limpiarForm();
+  const recuperado = restaurar && recuperarBorrador();
+  if (!recuperado) limpiarForm();
   history.replaceState({ vista: 'ingreso' }, '');
   ir('ingreso', { empujar: false });
+  if (recuperado) revisarRecargaPorCamara();
 }
 
 /* ============ Ingreso ============ */
@@ -271,26 +291,95 @@ function refrescarEnvio() {
 vIngreso.addEventListener('click', async (e) => {
   const t = e.target.closest('button');
   if (!t) return;
-  if (t.dataset.emp) { form.empresa = t.dataset.emp; renderIngreso(); }
-  else if (t.id === 'cant-menos') { form.cantidad = Math.max(1, form.cantidad - 1); renderIngreso(); }
-  else if (t.id === 'cant-mas') { form.cantidad = Math.min(20, form.cantidad + 1); renderIngreso(); }
-  else if (t.id === 'foto-tomar' || t.id === 'foto-repetir') $('foto-input').click();
+  if (t.dataset.emp) { form.empresa = t.dataset.emp; guardarBorrador(); renderIngreso(); }
+  else if (t.id === 'cant-menos') { form.cantidad = Math.max(1, form.cantidad - 1); guardarBorrador(); renderIngreso(); }
+  else if (t.id === 'cant-mas') { form.cantidad = Math.min(20, form.cantidad + 1); guardarBorrador(); renderIngreso(); }
+  else if (t.id === 'foto-tomar' || t.id === 'foto-repetir') await tomarFoto();
   else if (t.id === 'elegir-depto') abrirPicker();
   else if (t.id === 'enviar') await enviarPaquete(t);
 });
 
 vIngreso.addEventListener('input', (e) => {
-  if (e.target.id === 'otro-nombre') { form.detalleEmpresa = e.target.value; $('preview-zona').innerHTML = htmlPreview(); }
+  if (e.target.id === 'otro-nombre') { form.detalleEmpresa = e.target.value; guardarBorrador(); $('preview-zona').innerHTML = htmlPreview(); }
 });
 
 vIngreso.addEventListener('change', async (e) => {
   if (e.target.id !== 'foto-input' || !e.target.files[0]) return;
   try {
     form.foto = await reducirFoto(e.target.files[0]);
+    localStorage.removeItem('fotoPendiente');
+    guardarBorrador();
     renderIngreso();
   } catch {
     aviso('No se pudo leer la foto. Intenta de nuevo.');
   }
+});
+
+/* ---------- Cámara ----------
+   Por defecto se usa la cámara del teléfono (la más simple y la que menos permisos pide).
+   Si al volver de ella la página se había recargado, la próxima vez se usa una cámara dentro de la
+   propia app, que no abandona la página. Eso exige HTTPS (GitHub Pages lo tiene). */
+const camaraInternaPosible = () => window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
+const usarCamaraInterna = () => localStorage.getItem('camaraInterna') === '1' && camaraInternaPosible();
+
+async function tomarFoto() {
+  if (usarCamaraInterna() && await abrirCamara()) return;
+  localStorage.setItem('fotoPendiente', String(Date.now()));
+  $('foto-input').click();
+}
+
+// Si la página vuelve a cargar con una foto "pendiente", la cámara del teléfono la había recargado.
+function revisarRecargaPorCamara() {
+  const t = Number(localStorage.getItem('fotoPendiente'));
+  if (!t) return;
+  localStorage.removeItem('fotoPendiente');
+  if (Date.now() - t > 10 * 60e3) return;
+  if (camaraInternaPosible()) {
+    localStorage.setItem('camaraInterna', '1');
+    aviso('Guardé lo que habías elegido. Toca "Tomar foto" otra vez: ahora se abrirá la cámara dentro de la app.', 9000);
+  } else {
+    aviso('Guardé lo que habías elegido. Falta tomar la foto.', 9000);
+  }
+}
+
+// Si el teléfono NO recargó la página, se cancela la bandera poco después de volver.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') setTimeout(() => localStorage.removeItem('fotoPendiente'), 4000);
+});
+
+let camStream = null;
+async function abrirCamara() {
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false,
+    });
+  } catch { return false; }
+  const v = $('cam-video');
+  v.srcObject = camStream;
+  $('camara').hidden = false;
+  try { await v.play(); } catch { /* algunos navegadores arrancan solos */ }
+  $('cam-sacar').focus();
+  return true;
+}
+function cerrarCamara() {
+  camStream?.getTracks().forEach((t) => t.stop());
+  camStream = null; $('cam-video').srcObject = null; $('camara').hidden = true;
+}
+$('cam-cancelar').addEventListener('click', cerrarCamara);
+$('cam-usar-telefono').addEventListener('click', () => {
+  localStorage.setItem('camaraInterna', '0'); cerrarCamara(); tomarFoto();
+});
+$('cam-sacar').addEventListener('click', () => {
+  const v = $('cam-video');
+  if (!v.videoWidth) { aviso('La cámara aún no está lista. Espera un segundo.'); return; }
+  const k = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  form.foto = c.toDataURL('image/jpeg', 0.7);
+  guardarBorrador();
+  cerrarCamara();
+  renderIngreso();
 });
 
 // Reduce la foto a 960 px y JPEG 70 %: ~80-150 KB en vez de 3-6 MB.
@@ -375,6 +464,7 @@ $('picker-lista').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-i]');
   if (!b) return;
   form.contacto = contactos[Number(b.dataset.i)];
+  guardarBorrador();
   cerrarPicker();
   renderIngreso();
 });
@@ -679,7 +769,7 @@ async function iniciar() {
   montarTeclado();
   try { sesion = JSON.parse(localStorage.getItem('sesion')); } catch { sesion = null; }
   if (sesion && (Date.now() - new Date(sesion.inicio).getTime()) / 3600e3 > CONFIG.horasMaxSesion) await cerrarTurno(true);
-  if (sesion) entrarApp(); else renderLogin();
+  if (sesion) entrarApp(true); else renderLogin();
 }
 
 if ('serviceWorker' in navigator) {

@@ -1,6 +1,6 @@
 // Service worker: deja la app funcionando sin internet (PWA).
 // Al cambiar cualquier archivo de la app, subir el número de VERSION para que los teléfonos se actualicen.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = `conserjeria-${VERSION}`;
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest',

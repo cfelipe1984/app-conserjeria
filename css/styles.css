@@ -258,3 +258,7 @@ main { padding: 0.8rem 0.8rem calc(var(--alto-tab) + 1.5rem + env(safe-area-inse
 @media (min-width: 700px) {
   html { font-size: 110%; }
 }
+
+/* ---------- Cámara dentro de la app ---------- */
+.cam-video { display: block; width: 100%; max-height: 60vh; max-height: 60dvh; object-fit: cover; background: #000; border-radius: var(--radio); }
+.camara { z-index: 70; }

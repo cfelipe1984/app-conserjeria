@@ -21,7 +21,7 @@ git remote add origin https://github.com/<tu-usuario>/app-conserjeria.git
 git push -u origin main
 ```
 
-Si usas HTTPS, GitHub pide un *Personal Access Token* en lugar de la contraseña (Settings → Developer settings → Tokens). Alternativa: instalar GitHub CLI (`brew install gh`) y ejecutar `gh auth login`.
+Si usas HTTPS, GitHub pide un *Personal Access Token* en lugar de la contraseña (Settings → Developer settings → Tokens). Alternativa: `bash scripts/setup-mac.sh` instala GitHub CLI, y `bash scripts/publicar.sh` hace el resto.
 
 ## 2. Publicar gratis con GitHub Pages
 

@@ -1,44 +1,84 @@
 #!/usr/bin/env bash
 # =============================================================================
-# setup-mac.sh  ·  Prepara un Mac "desde cero" para trabajar con este proyecto.
+# setup-mac.sh  ·  Prepara un Mac "desde cero" para publicar este proyecto.
 #
-# Instala (solo si faltan):
-#   1. Homebrew  -> el "instalador de programas" de la terminal en Mac.
-#   2. git       -> guarda el historial de cambios del código.
-#   3. gh        -> GitHub CLI: crea el repositorio y lo publica desde la terminal.
-#   4. node      -> solo para correr las pruebas (npm test). La app NO lo necesita.
+# Funciona en Macs con chip Apple (M1, M2…) y en Macs Intel (los más antiguos).
+#
+#   1. git  -> guarda el historial de cambios. En un Mac sin git, macOS ofrece
+#              instalar las "Herramientas de línea de comandos" (gratis, de Apple).
+#   2. gh   -> GitHub CLI: crea el repositorio y lo publica desde la terminal.
+#              Se descarga directo de GitHub a ~/.local/bin (no pide contraseña
+#              de administrador ni usa Homebrew, que ya no soporta Macs Intel).
+#   3. node -> OPCIONAL, solo para correr las pruebas (npm test). La app no lo necesita.
 #
 # Es seguro ejecutarlo varias veces: si algo ya está, lo salta.
 # Uso:  bash scripts/setup-mac.sh
 # =============================================================================
 set -euo pipefail
 
-paso() { printf '\n\033[1;34m==> %s\033[0m\n' "$1"; }
-ok()   { printf '    \033[32m✔\033[0m %s\n' "$1"; }
+paso()  { printf '\n\033[1;34m==> %s\033[0m\n' "$1"; }
+ok()    { printf '    \033[32m✔\033[0m %s\n' "$1"; }
+aviso() { printf '    \033[33m!\033[0m %s\n' "$1"; }
 
-paso "1/4  Homebrew"
-if command -v brew >/dev/null 2>&1; then
-  ok "ya instalado ($(brew --version | head -1))"
+BIN="$HOME/.local/bin"
+mkdir -p "$BIN"
+export PATH="$BIN:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+ARQ="${ARQ:-$(uname -m)}"            # arm64 = chip Apple, x86_64 = Intel
+case "$ARQ" in
+  arm64)  GH_ARQ="arm64" ;;
+  x86_64) GH_ARQ="amd64" ;;
+  *) echo "Arquitectura no reconocida: $ARQ"; exit 1 ;;
+esac
+
+paso "Tu Mac"
+echo "    macOS $(sw_vers -productVersion) · procesador: ${ARQ}"
+
+# ---------------------------------------------------------------- 1. git
+paso "1/3  git"
+if xcode-select -p >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then
+  ok "ya instalado ($(git --version))"
 else
-  echo "    Se instalará Homebrew. Te pedirá la contraseña de tu Mac (no se ve al escribir)."
-  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  # En Macs con chip Apple, brew queda en /opt/homebrew y hay que agregarlo al PATH:
-  if [ -x /opt/homebrew/bin/brew ]; then
-    eval "$(/opt/homebrew/bin/brew shellenv)"
-    grep -q 'brew shellenv' "$HOME/.zprofile" 2>/dev/null || \
-      echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> "$HOME/.zprofile"
-  fi
+  aviso "macOS va a abrir una ventana para instalar las 'Herramientas de línea de comandos'."
+  aviso "Pulsa 'Instalar', acepta, espera a que termine (puede tardar varios minutos)."
+  aviso "Cuando termine, vuelve a ejecutar:  bash scripts/setup-mac.sh"
+  xcode-select --install 2>/dev/null || true
+  exit 0
 fi
 
-instalar() { # comando  paquete-brew  descripción
-  if command -v "$1" >/dev/null 2>&1; then ok "$3 ya instalado"; else
-    echo "    Instalando $3…"; brew install "$2"; ok "$3 instalado"; fi
-}
+# ---------------------------------------------------------------- 2. gh
+paso "2/3  GitHub CLI (gh)"
+if command -v gh >/dev/null 2>&1 && gh --version >/dev/null 2>&1; then
+  ok "ya instalado ($(gh --version | head -1))"
+else
+  echo "    Buscando la última versión para Mac ${GH_ARQ}…"
+  API="https://api.github.com/repos/cli/cli/releases/latest"
+  URL="$(curl -fsSL "$API" | grep -o "https://[^\"]*gh_[0-9.]*_macOS_${GH_ARQ}\.zip" | head -1 || true)"
+  [ -n "$URL" ] || { echo "No pude encontrar la descarga de gh. Usa el camino manual de docs/GUIA-DESDE-CERO.md (sección 'Sin gh')."; exit 1; }
+  TMP="$(mktemp -d)"
+  echo "    Descargando $(basename "$URL")…"
+  curl -fsSL "$URL" -o "$TMP/gh.zip"
+  unzip -q "$TMP/gh.zip" -d "$TMP"
+  rm -rf "$HOME/.local/gh"
+  mv "$TMP"/gh_*_macOS_* "$HOME/.local/gh"
+  ln -sf "$HOME/.local/gh/bin/gh" "$BIN/gh"
+  rm -rf "$TMP"
+  if gh --version >/dev/null 2>&1; then ok "instalado: $(gh --version | head -1)"; else
+    echo "    gh se descargó pero no se puede ejecutar en este macOS."
+    echo "    Usa el camino manual de docs/GUIA-DESDE-CERO.md (sección 'Sin gh')."; exit 1; fi
+fi
+# Para que 'gh' funcione en cualquier Terminal nueva:
+if ! grep -qs '.local/bin' "$HOME/.zprofile"; then
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.zprofile"
+  ok "agregado ~/.local/bin al PATH (en ~/.zprofile)"
+fi
 
-paso "2/4  git";  instalar git git "git"
-paso "3/4  GitHub CLI (gh)"; instalar gh gh "gh"
-paso "4/4  Node.js (solo para las pruebas)"; instalar node node "node"
+# ---------------------------------------------------------------- 3. node (opcional)
+paso "3/3  Node.js (opcional, solo para las pruebas)"
+if command -v node >/dev/null 2>&1; then ok "ya instalado ($(node -v))"; else
+  aviso "no instalado. No hace falta para publicar. Las pruebas (npm test) se omitirán."
+fi
 
 paso "Listo"
-echo "    Siguiente paso:  bash scripts/probar-en-celular.sh   (para ver la app en tu teléfono)"
-echo "    Luego:           bash scripts/publicar.sh            (para subirla a GitHub)"
+echo "    Siguiente:  bash scripts/probar-en-celular.sh   (ver la app en tu teléfono)"
+echo "    Después:    bash scripts/publicar.sh            (subirla a GitHub)"

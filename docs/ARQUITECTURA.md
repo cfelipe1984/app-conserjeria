@@ -20,27 +20,38 @@ Sin framework ni paso de compilación: HTML, CSS y JavaScript con módulos ES. S
 1. **Ingreso:** el conserje elige empresa, cantidad, foto y depto. Se arma el mensaje y se activa **ENVIAR**.
 2. **ENVIAR:** se guarda el registro (`estado: "pendiente"`, fecha y hora, conserje y turno). Aparece una confirmación con el botón **Abrir WhatsApp**.
 3. **WhatsApp:** el botón abre `https://wa.me/<teléfono>?text=<mensaje>`. El conserje solo toca "enviar" dentro de WhatsApp. No hay envío automático (ver "Decisiones").
-4. **Entrega:** desde *Pendientes* se abre el paquete, se anota nombre y RUT de quien retira y se firma. El registro pasa a `estado: "entregado"`.
+4. **Entrega:** desde _Pendientes_ se abre el paquete, se anota nombre y RUT de quien retira y se firma. El registro pasa a `estado: "entregado"`.
 
 ## Modelo de datos
 
 **Paquete** (`paquetes` en IndexedDB; en etapa 2, hoja `Registro`)
 
-| Campo | Ejemplo | Nota |
-|---|---|---|
-| `id` | `b7e1…` | UUID |
-| `empresa`, `detalleEmpresa` | `fedex`, `` | `detalleEmpresa` solo si es "Otro" |
-| `cantidad` | `2` | |
-| `depto`, `nombre`, `telefono` | `305`, `Joaquín Rojas`, `56900005678` | Copia del contacto al momento de recibir |
-| `foto` | `data:image/jpeg…` | 960 px máx., JPEG 70 % |
-| `recibidoEn`, `recibidoPor`, `turnoId` | ISO 8601, `Juan` | |
-| `estado` | `pendiente` / `entregado` | |
-| `entregadoEn`, `entregadoPor` | | |
-| `retiraNombre`, `retiraRut`, `firma` | | `firma` es un PNG pequeño (360 px de ancho) |
+| Campo                                  | Ejemplo                               | Nota                                        |
+| -------------------------------------- | ------------------------------------- | ------------------------------------------- |
+| `id`                                   | `b7e1…`                               | UUID                                        |
+| `empresa`, `detalleEmpresa`            | `fedex`, ``                           | `detalleEmpresa` solo si es "Otro"          |
+| `cantidad`                             | `2`                                   |                                             |
+| `depto`, `nombre`, `telefono`          | `305`, `Joaquín Rojas`, `56900005678` | Copia del contacto al momento de recibir    |
+| `foto`                                 | `data:image/jpeg…`                    | 960 px máx., JPEG 70 %                      |
+| `recibidoEn`, `recibidoPor`, `turnoId` | ISO 8601, `Juan`                      |                                             |
+| `estado`                               | `pendiente` / `entregado`             |                                             |
+| `entregadoEn`, `entregadoPor`          |                                       |                                             |
+| `retiraNombre`, `retiraRut`, `firma`   |                                       | `firma` es un PNG pequeño (360 px de ancho) |
 
 **Turno** (`turnos`): `id`, `conserje`, `inicio`, `fin`, `finAuto`. Si alguien olvida cerrar su turno, a las 12 horas la sesión se cierra sola y el fin se registra como `inicio + 8 h` con `cierre = automático`.
 
 Las fechas se guardan en ISO 8601 (UTC) y se muestran en la hora local del teléfono.
+
+## Borrador y cámara
+
+Al abrir la cámara del teléfono, algunos celulares (con poca memoria) **recargan la página** del navegador al volver. Todo lo que estaba solo en memoria se pierde. Por eso:
+
+1. Cada elección del ingreso (empresa, cantidad, depto, foto) se guarda en `localStorage` bajo la clave `borrador`. Al reabrir la app se recupera, y se borra al enviar el paquete. Un borrador de más de 12 horas se descarta.
+2. Antes de abrir la cámara se guarda la marca `fotoPendiente`. Si al cargar la app esa marca sigue ahí, la cámara recargó la página. La app avisa y, desde ese momento, usa una **cámara dentro de la propia app** (`getUserMedia`), que no abandona la página. Esa cámara exige HTTPS, así que solo funciona en la versión publicada (no en `http://192.168…`).
+3. Si la página no se recargó, la marca se borra a los pocos segundos de volver, y se sigue usando la cámara del teléfono, que es la más simple y no pide permisos.
+4. Si la cámara interna falla o se deniega el permiso, se usa la del teléfono. Un botón dentro de la cámara permite volver a ella.
+
+En iPhone, la cámara interna puede volver a pedir permiso cada vez que se abre la app.
 
 ## Reportes
 
@@ -50,13 +61,13 @@ El CSV mensual incluye los paquetes recibidos **o** entregados en ese mes, para 
 
 ## Decisiones
 
-| Decisión | Alternativa | Por qué |
-|---|---|---|
-| Enlace `wa.me` | API oficial de WhatsApp Business | La API cuesta, exige aprobar plantillas y un número dedicado. El enlace es gratis y el conserje ve lo que envía. Se puede cambiar después sin tocar el resto. |
-| IndexedDB | `localStorage` | Las fotos pesan 80-150 KB; `localStorage` se llena con ~5 MB. |
-| PIN de 4 dígitos | Cuentas con correo | Es un **registro** de quién estuvo de turno, no un control de seguridad. |
-| Sin framework | React, Vue | Menos piezas que mantener para una app de 6 pantallas. |
-| Botón "Abrir WhatsApp" tras guardar | Abrirlo automático | Abrir otra app desde código puede ser bloqueado por el navegador. Con el botón siempre funciona. |
+| Decisión                            | Alternativa                      | Por qué                                                                                                                                                       |
+| ----------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enlace `wa.me`                      | API oficial de WhatsApp Business | La API cuesta, exige aprobar plantillas y un número dedicado. El enlace es gratis y el conserje ve lo que envía. Se puede cambiar después sin tocar el resto. |
+| IndexedDB                           | `localStorage`                   | Las fotos pesan 80-150 KB; `localStorage` se llena con ~5 MB.                                                                                                 |
+| PIN de 4 dígitos                    | Cuentas con correo               | Es un **registro** de quién estuvo de turno, no un control de seguridad.                                                                                      |
+| Sin framework                       | React, Vue                       | Menos piezas que mantener para una app de 6 pantallas.                                                                                                        |
+| Botón "Abrir WhatsApp" tras guardar | Abrirlo automático               | Abrir otra app desde código puede ser bloqueado por el navegador. Con el botón siempre funciona.                                                              |
 
 ## Límites conocidos (etapa 1)
 
@@ -69,4 +80,4 @@ El CSV mensual incluye los paquetes recibidos **o** entregados en ese mes, para 
 
 ## Cambios en la app
 
-Al cambiar cualquier archivo que use el service worker, **sube `VERSION` en `sw.js`** (`v4` → `v5`); si no, los teléfonos seguirán usando la copia anterior.
+Al cambiar cualquier archivo que use el service worker, **sube `VERSION` en `sw.js`** (`v5` → `v6`); si no, los teléfonos seguirán usando la copia anterior.

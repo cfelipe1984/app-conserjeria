@@ -18,6 +18,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# gh se instala en ~/.local/bin (ver setup-mac.sh); así se encuentra aunque la Terminal sea nueva
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
 USUARIO="${USUARIO:-cfelipe1984}"
 REPO="${REPO:-app-conserjeria}"
 # GitHub ofrece un correo "noreply" para no exponer tu correo real en repos públicos:
