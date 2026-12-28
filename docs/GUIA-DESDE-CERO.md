@@ -113,7 +113,7 @@ Aparece el ícono del paquete y se abre en pantalla completa. Después de la pri
 ## 5. Hacer cambios y publicarlos
 
 1. Cambia lo que quieras (por ejemplo, el mensaje de WhatsApp en `js/util.js`).
-2. Abre `sw.js` y sube el número de `VERSION` (`v5` → `v6`). **Si no lo haces, los teléfonos seguirán mostrando la versión anterior**, porque el service worker guarda la app.
+2. Abre `sw.js` y sube el número de `VERSION` (`v6` → `v7`). **Si no lo haces, los teléfonos seguirán mostrando la versión anterior**, porque el service worker guarda la app.
 3. `MENSAJE="Cambio el texto del aviso" bash scripts/publicar.sh`
 
 En 1 o 2 minutos todos los teléfonos reciben la versión nueva la próxima vez que abran la app con internet.

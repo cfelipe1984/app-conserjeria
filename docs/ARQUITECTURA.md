@@ -47,7 +47,7 @@ Las fechas se guardan en ISO 8601 (UTC) y se muestran en la hora local del telé
 Al abrir la cámara del teléfono, algunos celulares (con poca memoria) **recargan la página** del navegador al volver. Todo lo que estaba solo en memoria se pierde. Por eso:
 
 1. Cada elección del ingreso (empresa, cantidad, depto, foto) se guarda en `localStorage` bajo la clave `borrador`. Al reabrir la app se recupera, y se borra al enviar el paquete. Un borrador de más de 12 horas se descarta.
-2. Antes de abrir la cámara se guarda la marca `fotoPendiente`. Si al cargar la app esa marca sigue ahí, la cámara recargó la página. La app avisa y, desde ese momento, usa una **cámara dentro de la propia app** (`getUserMedia`), que no abandona la página. Esa cámara exige HTTPS, así que solo funciona en la versión publicada (no en `http://192.168…`).
+2. En **Android** se usa desde el primer intento una **cámara dentro de la propia app** (`getUserMedia`), que no abandona la página y por eso no puede ser recargada. En otros sistemas se usa la cámara del teléfono, y antes de abrirla se guarda la marca `fotoPendiente`: si al cargar la app esa marca sigue ahí, la cámara recargó la página; la app avisa y desde ese momento usa también la cámara interna. La cámara interna exige HTTPS, así que solo funciona en la versión publicada (no en `http://192.168…`).
 3. Si la página no se recargó, la marca se borra a los pocos segundos de volver, y se sigue usando la cámara del teléfono, que es la más simple y no pide permisos.
 4. Si la cámara interna falla o se deniega el permiso, se usa la del teléfono. Un botón dentro de la cámara permite volver a ella.
 
@@ -80,4 +80,4 @@ El CSV mensual incluye los paquetes recibidos **o** entregados en ese mes, para 
 
 ## Cambios en la app
 
-Al cambiar cualquier archivo que use el service worker, **sube `VERSION` en `sw.js`** (`v5` → `v6`); si no, los teléfonos seguirán usando la copia anterior.
+Al cambiar cualquier archivo que use el service worker, **sube `VERSION` en `sw.js`** (`v6` → `v7`); si no, los teléfonos seguirán usando la copia anterior.

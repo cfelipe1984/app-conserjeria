@@ -320,7 +320,13 @@ vIngreso.addEventListener('change', async (e) => {
    Si al volver de ella la página se había recargado, la próxima vez se usa una cámara dentro de la
    propia app, que no abandona la página. Eso exige HTTPS (GitHub Pages lo tiene). */
 const camaraInternaPosible = () => window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
-const usarCamaraInterna = () => localStorage.getItem('camaraInterna') === '1' && camaraInternaPosible();
+// En Android (donde el navegador suele recargar la página al abrir la cámara) se usa desde el primer intento.
+// En el resto se activa solo si se detecta una recarga. El botón "Usar la cámara del teléfono" lo desactiva.
+const esAndroid = () => /Android/i.test(navigator.userAgent);
+const usarCamaraInterna = () => {
+  const pref = localStorage.getItem('camaraInterna');
+  return camaraInternaPosible() && (pref === '1' || (pref === null && esAndroid()));
+};
 
 async function tomarFoto() {
   if (usarCamaraInterna() && await abrirCamara()) return;
